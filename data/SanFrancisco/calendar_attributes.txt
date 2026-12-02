@@ -1,0 +1,37 @@
+service_id,service_description
+83770,Sunday
+73025,Weekday
+73026,Weekday
+73027,Mon Tue Thu Fri
+82828,Wed
+82829,Tue
+82830,Mon Wed Thu Fri
+82831,Wed Fri
+82832,Mon Tue Thu
+82833,Thu
+82834,Mon Tue Wed Fri
+82835,Mon Tue Fri
+82836,Wed Thu
+82837,Mon
+82838,Tue Thu
+82839,Mon Wed Fri
+82840,Saturday
+82841,Sunday
+83093,Weekday
+83094,Weekday
+83754,Mon Tue Wed Thu
+83755,Fri
+83756,Mon Tue Thu Fri
+83757,Wed
+83758,Tue
+83759,Mon Wed Thu Fri
+83760,Wed Fri
+83761,Mon Tue Thu
+83762,Thu
+83763,Mon Tue Wed Fri
+83764,Mon Tue Fri
+83765,Wed Thu
+83766,Mon
+83767,Tue Thu
+83768,Mon Wed Fri
+83769,Saturday
