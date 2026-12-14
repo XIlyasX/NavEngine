@@ -2,9 +2,7 @@ import csv
 from pathlib import Path
 from dataclasses import dataclass
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-DATA_DIR = PROJECT_ROOT / "data" / "SanFrancisco"
+from collections import defaultdict
 
 
 @dataclass
@@ -56,6 +54,21 @@ def load_trips(folder: Path) -> dict[str, Trip]:
                 service_id=row["service_id"]
             )
     return trips
+
+
+def parse_time(t: str) -> int:
+    hr, mn, sc = t.split(":")
+    return int(hr) * 3600 + int(mn) * 60 + int(sc)
+
+
+def load_stop_times(folder: Path) -> dict[str, list[StopTime]]:
+    stop_times = defaultdict(list)
+
+    with open(folder / "stop_times.txt", "r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+
+        
+
 
 
 if __name__ == "__main__":
