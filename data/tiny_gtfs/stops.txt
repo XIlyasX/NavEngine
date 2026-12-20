@@ -1,0 +1,6 @@
+stop_id,stop_name,stop_lat,stop_lon
+A,Central Station,34.0331,-5.0003
+B,University,34.0350,-4.9980
+C,City Hospital,34.0370,-4.9950
+D,Old Town,34.0310,-4.9960
+E,East Market,34.0390,-4.9920
