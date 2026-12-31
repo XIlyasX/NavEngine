@@ -5,8 +5,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from collections import defaultdict
 
-WALK_RADIUS_M = 200     # NEW: max walking distance between two stops
-WALK_SPEED_MS = 1.2     # NEW: walking speed in meters per second
+WALK_RADIUS_M = 200     
+WALK_SPEED_MS = 1.2     
 
 
 @dataclass
@@ -35,14 +35,14 @@ class Connection:
     to_stop: str
     departure: int
     arrival: int
-    trip_id: str          # "WALK" for a walking hop
+    trip_id: str          
 
 @dataclass
 class Calendar:
     service_id: str
-    days: list[bool]      # index 0 = Monday ... 6 = Sunday
-    start: str            # "YYYYMMDD"
-    end: str              # "YYYYMMDD"
+    days: list[bool]      
+    start: str            
+    end: str              
 
 @dataclass
 class Leg:
@@ -62,7 +62,6 @@ def load_stops(folder: Path) -> dict[str, Stop]:
         reader = csv.DictReader(file)
 
         for row in reader:
-            # some feeds have stops without coordinates; skip them
             if not row["stop_lat"] or not row["stop_lon"]:
                 continue
             stops[row["stop_id"]] = Stop(
@@ -107,7 +106,6 @@ def load_stop_times(folder: Path) -> dict[str, list[StopTime]]:
         reader = csv.DictReader(file)
 
         for row in reader:
-            # If one time is blank, use the other. If both are blank, skip the row.
             arr = row["arrival_time"] or row["departure_time"]
             dep = row["departure_time"] or row["arrival_time"]
             if not arr:
@@ -120,7 +118,6 @@ def load_stop_times(folder: Path) -> dict[str, list[StopTime]]:
                 sequence=int(row["stop_sequence"]),
             ))
 
-    # the file isn't guaranteed to be ordered, so sort each trip by sequence
     for trip_id in stop_times:
         stop_times[trip_id].sort(key=lambda st: st.sequence)
 
@@ -130,7 +127,7 @@ def load_stop_times(folder: Path) -> dict[str, list[StopTime]]:
 def load_calendar(folder: Path) -> dict[str, Calendar]:
     calendars = {}
     path = folder / "calendar.txt"
-    if not path.exists():          # calendar.txt is optional in GTFS
+    if not path.exists():         
         return calendars
 
     day_names = ["monday", "tuesday", "wednesday", "thursday",
@@ -149,10 +146,9 @@ def load_calendar(folder: Path) -> dict[str, Calendar]:
 
 
 def load_calendar_dates(folder: Path) -> dict[str, list[tuple[str, int]]]:
-    # date -> list of (service_id, exception_type); 1 = added, 2 = removed
     exceptions = defaultdict(list)
     path = folder / "calendar_dates.txt"
-    if not path.exists():          # also optional
+    if not path.exists():          
         return exceptions
 
     with open(path, "r", encoding="utf-8-sig", newline="") as file:
@@ -172,12 +168,10 @@ def active_services(calendars: dict[str, Calendar],
     day_str = day.strftime("%Y%m%d")
     active = set()
 
-    # 1. regular weekly schedule, inside its valid date range
     for cal in calendars.values():
         if cal.start <= day_str <= cal.end and cal.days[day.weekday()]:
             active.add(cal.service_id)
 
-    # 2. one-off changes for this exact date (holidays, extra service)
     for service_id, kind in exceptions.get(day_str, []):
         if kind == 1:
             active.add(service_id)
@@ -190,7 +184,6 @@ def active_services(calendars: dict[str, Calendar],
 def filter_stop_times(stop_times: dict[str, list[StopTime]],
                       trips: dict[str, Trip],
                       active: set[str]) -> dict[str, list[StopTime]]:
-    # keep only trips whose service runs on the chosen day
     return {
         trip_id: sts
         for trip_id, sts in stop_times.items()
@@ -198,7 +191,7 @@ def filter_stop_times(stop_times: dict[str, list[StopTime]],
     }
 
 
-# ---------- footpaths (NEW) ----------
+# ---------- footpaths ----------
 
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     # distance in meters between two points on the Earth's surface
@@ -213,12 +206,9 @@ def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def build_footpaths(stops: dict[str, Stop],
                     max_dist: float = WALK_RADIUS_M,
                     speed: float = WALK_SPEED_MS) -> dict[str, list[tuple[str, int]]]:
-    # stop_id -> list of (neighbor_stop_id, walking seconds)
     footpaths = defaultdict(list)
     items = list(stops.values())
 
-    # cheap pre-check: if two stops differ by more than this many degrees
-    # in lat or lon, they are certainly too far apart, so skip haversine
     deg_limit = max_dist / 111_000 * 2
 
     for i in range(len(items)):
@@ -240,7 +230,6 @@ def build_footpaths(stops: dict[str, Stop],
 def build_connections(stop_times: dict[str, list[StopTime]]) -> list[Connection]:
     connections = []
     for trip_id, sts in stop_times.items():
-        # pair each stop with the next one on the same trip
         for a, b in zip(sts, sts[1:]):
             connections.append(Connection(
                 from_stop=a.stop_id,
@@ -253,11 +242,10 @@ def build_connections(stop_times: dict[str, list[StopTime]]) -> list[Connection]
     return connections
 
 
-def csa(connections, footpaths, start_stop, goal_stop, start_time):   # NEW: footpaths
+def csa(connections, footpaths, start_stop, goal_stop, start_time):   
     earliest = {start_stop: start_time}
     came_from = {}
 
-    # NEW: from the start stop you can already walk to nearby stops
     for neighbor, walk in footpaths.get(start_stop, []):
         t = start_time + walk
         if neighbor not in earliest or t < earliest[neighbor]:
@@ -270,7 +258,6 @@ def csa(connections, footpaths, start_stop, goal_stop, start_time):   # NEW: foo
                 earliest[c.to_stop] = c.arrival
                 came_from[c.to_stop] = c
 
-                # NEW: after getting off here, you can walk to nearby stops
                 for neighbor, walk in footpaths.get(c.to_stop, []):
                     t = c.arrival + walk
                     if neighbor not in earliest or t < earliest[neighbor]:
@@ -290,7 +277,6 @@ def csa(connections, footpaths, start_stop, goal_stop, start_time):   # NEW: foo
 
 
 def group_legs(path: list[Connection]) -> list[Leg]:
-    # consecutive hops on the same trip are one ride; a new trip_id = a transfer
     legs = []
     for c in path:
         if legs and legs[-1].trip_id == c.trip_id:
@@ -304,7 +290,6 @@ def group_legs(path: list[Connection]) -> list[Leg]:
 # ---------- user interface ----------
 
 def name_of(stops: dict[str, Stop], stop_id: str) -> str:
-    # fall back to the ID if the stop isn't in our dict
     return stops[stop_id].name if stop_id in stops else stop_id
 
 
@@ -348,7 +333,7 @@ if __name__ == "__main__":
     stops = load_stops(DATA_DIR)
     print(len(stops), "stops loaded")
 
-    footpaths = build_footpaths(stops)   # NEW
+    footpaths = build_footpaths(stops)  
     print(sum(len(v) for v in footpaths.values()) // 2, "walking links built")
 
     trips = load_trips(DATA_DIR)
